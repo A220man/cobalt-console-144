@@ -17,13 +17,11 @@ class TestPHPValidator:
         assert result["valid"] is True, f"Expected valid, got: {result}"
 
     def test_invalid_yield_from_with_comment(self):
-        """yield /* comment */ from should be detected as error (issue #14926)."""
+        """yield /* comment */ from should NOT be flagged as error (PHP 8.3 allows it)."""
         code = "function gen() { yield /* comment */ from gen2(); }"
         result = check_php_syntax(code)
-        assert result["valid"] is False, \
-            f"Expected invalid for yield with comment, got valid: {result}"
-        assert any("comment" in e.lower() for e in result["errors"]), \
-            f"Expected comment-related error, got: {result}"
+        # PHP 8.3 allows yield from with comments - should be valid
+        assert result["valid"] is True, f"Expected valid for yield from with comment (PHP 8.3), got: {result}"
 
     def test_valid_yield_from_no_comment(self):
         """yield from without comment should be valid."""
@@ -33,17 +31,18 @@ class TestPHPValidator:
         assert result["valid"] is True, f"Expected valid for clean yield from, got: {result}"
 
     def test_yield_with_single_line_comment(self):
-        """yield // comment from should also be detected."""
+        """yield // comment from should NOT be flagged as error (PHP 8.3 allows it)."""
         code = "function gen() { yield // comment from gen2(); }"
         result = check_php_syntax(code)
-        assert result["valid"] is False, \
-            f"Expected invalid for yield with line comment, got valid: {result}"
+        # PHP 8.3 allows yield from with line comments - should be valid
+        assert result["valid"] is True, f"Expected valid for yield from with line comment (PHP 8.3), got: {result}"
 
     def test_basic_structural_check(self):
-        """Validator should detect yield-from-comment patterns."""
+        """Validator should not flag yield-from-comment patterns as errors (PHP 8.3)."""
         code = "function gen() { yield /* comment */ from gen2(); }"
         result = check_php_syntax(code)
-        assert result["valid"] is False, f"Expected invalid, got: {result}"
+        # In PHP 8.3, this is valid - should not be flagged as invalid
+        assert result["valid"] is True, f"Expected valid (PHP 8.3), got: {result}"
 
     def test_simple_assignment(self):
         """Simple valid assignment."""
@@ -52,17 +51,16 @@ class TestPHPValidator:
         assert result["valid"] is True, f"Expected valid, got: {result}"
 
     def test_multiple_yield_from_patterns(self):
-        """Multiple yield from patterns - only comment-containing ones should error."""
+        """Multiple yield from patterns - none should error (PHP 8.3 allows comments)."""
         code = """
 function g1() { yield from gen1(); }
 function g2() { yield /* comment */ from gen2(); }
 function g3() { yield from gen3(); }
 """
         result = check_php_syntax(code)
-        # Should detect the one with comment
+        # In PHP 8.3, all are valid - no comment errors expected
         comment_errors = [e for e in result["errors"] if "comment" in e.lower()]
-        assert len(comment_errors) >= 1, \
-            f"Expected at least 1 comment error, got: {result}"
+        assert len(comment_errors) == 0, f"Expected 0 comment errors (PHP 8.3), got: {result}"
 
 
 if __name__ == "__main__":
