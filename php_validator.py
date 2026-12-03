@@ -17,15 +17,25 @@ from typing import List, Tuple
 
 def check_yield_from_with_comments(code: str) -> List[str]:
     """
-    Check for invalid yield from patterns with comments.
+    Check for yield from patterns with comments.
 
     In PHP 8.3, yield from with comments is valid syntax.
-    This validator does NOT flag yield from with block or line comments
-    as errors, since PHP 8.3 treats them as valid.
+    This validator detects these patterns but does NOT flag them as errors,
+    since PHP 8.3 treats them as valid (issue #14926).
     """
-    # No longer flagging yield-from-comments as errors per PHP 8.3 change
-    # issue #14926: yield /*comment*/ from is now valid in PHP 8.3
-    return []
+    # Patterns for detecting yield from with comments
+    # Block comment: yield /* ... */ from
+    block_pattern = r'yield\s+/\*.*?\*/\s+from'
+    # Line comment: yield // ... from
+    line_pattern = r'yield\s+//.*from'
+
+    found = []
+    if re.search(block_pattern, code, re.DOTALL):
+        found.append('yield from with block comment')
+    if re.search(line_pattern, code):
+        found.append('yield from with line comment')
+
+    return found
 
 
 def check_php_syntax(code: str) -> dict:
@@ -40,12 +50,11 @@ def check_php_syntax(code: str) -> dict:
 
     # Check for yield from with comments (issue #14926)
     # In PHP 8.3, yield from with comments is valid syntax,
-    # so we do NOT flag these as errors.
-    yield_errors = check_yield_from_with_comments(code)
-    # yielderrors is always empty now, but kept for compatibility
-    if yield_errors:
-        result["valid"] = False
-        result["errors"].extend(yield_errors)
+    # so we detect these patterns but do NOT flag them as errors.
+    yield_patterns = check_yield_from_with_comments(code)
+    # Add detected patterns as warnings (not errors) since PHP 8.3 allows them
+    if yield_patterns:
+        result["warnings"].extend(yield_patterns)
 
     return result
 
@@ -58,5 +67,3 @@ def main():
         sys.exit(1)
 
     code = sys.argv[1]
-
-
