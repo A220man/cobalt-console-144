@@ -67,3 +67,17 @@ def main():
         sys.exit(1)
 
     code = sys.argv[1]
+
+    result = check_php_syntax(code)
+    if not result["valid"]:
+        print("ERRORS:")
+        for error in result["errors"]:
+            print(f"  - {error}")
+    if result["warnings"]:
+        print("WARNINGS:")
+        for warning in result["warnings"]:
+            print(f"  - {warning}")
+    if result["valid"] and not result["warnings"]:
+        print("The code is valid.")
+    elif result["valid"] and result["warnings"]:
+        print("The code is valid with warnings.")
